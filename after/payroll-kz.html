@@ -1,0 +1,562 @@
+<title>Зарплатный калькулятор РК</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: sticky input rail on the left, ledger-style results on the right; formulas shown line by line like an accountant's worksheet. */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --surface-2:#f8f9fb; --ink:#13202b; --ink-2:#4b5a68; --ink-3:#7a8896;
+  --line:#dde3e9; --accent:#0a6b5c; --accent-ink:#ffffff; --accent-soft:#dcf1ec;
+  --warn:#9a5b00; --warn-soft:#fbefd9; --bad:#b3261e; --bad-soft:#fbe4e2;
+  --c-net:#0a6b5c; --c-e1:#3b5b85; --c-e2:#6f8db5; --c-e3:#a5bbd6;
+  --c-r1:#b4572a; --c-r2:#d08a56; --c-r3:#e2b184; --c-r4:#efd2b6;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1217; --surface:#151c23; --surface-2:#1a232b; --ink:#e7edf2; --ink-2:#a9b6c2; --ink-3:#7d8b98;
+  --line:#26313b; --accent:#3cc2a8; --accent-ink:#06211c; --accent-soft:#12332d;
+  --warn:#e8b25a; --warn-soft:#3a2c12; --bad:#ff8a80; --bad-soft:#3d1c19;
+  --c-net:#3cc2a8; --c-e1:#6f93c4; --c-e2:#4d6e9b; --c-e3:#36506f;
+  --c-r1:#e08a5b; --c-r2:#bd6e44; --c-r3:#8f5232; --c-r4:#66402a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1217; --surface:#151c23; --surface-2:#1a232b; --ink:#e7edf2; --ink-2:#a9b6c2; --ink-3:#7d8b98;
+  --line:#26313b; --accent:#3cc2a8; --accent-ink:#06211c; --accent-soft:#12332d;
+  --warn:#e8b25a; --warn-soft:#3a2c12; --bad:#ff8a80; --bad-soft:#3d1c19;
+  --c-net:#3cc2a8; --c-e1:#6f93c4; --c-e2:#4d6e9b; --c-e3:#36506f;
+  --c-r1:#e08a5b; --c-r2:#bd6e44; --c-r3:#8f5232; --c-r4:#66402a; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between}
+header.top h1{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+header.top .sub{color:var(--ink-3);font-size:12.5px;margin-top:2px}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:500;background:var(--accent-soft);color:var(--accent)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.rail{position:sticky;top:12px;display:flex;flex-direction:column;gap:16px}
+@media (max-width:900px){.rail{position:static}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:0 0 12px;font-weight:600}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;min-width:0}
+.field label,.lbl{font-size:12.5px;color:var(--ink-2);font-weight:500}
+.field select,.field input[type=text]{width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:40px}
+.field input[type=text]:focus,.field select:focus{border-color:var(--accent)}
+.amount{font-family:var(--mono);font-size:22px;font-weight:500;padding:10px 12px;letter-spacing:-.01em}
+.hint{font-size:12px;color:var(--ink-3)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px;margin-bottom:14px}
+.seg button{border:0;background:transparent;padding:8px 4px;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.06);font-weight:600}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--ink-2);margin:8px 0;cursor:pointer}
+.chk input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px;flex:none}
+
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.kpis{grid-template-columns:minmax(0,1fr)}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.kpi.in{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.kpi .k{font-size:12px;color:var(--ink-3);display:flex;justify-content:space-between;gap:8px}
+.kpi .k b{font-weight:600;color:var(--accent)}
+.kpi .v{font-family:var(--mono);font-size:28px;font-weight:500;letter-spacing:-.02em;line-height:1.2;margin-top:4px;overflow-wrap:anywhere}
+.kpi .v small{font-size:14px;color:var(--ink-3);font-weight:400}
+.kpi .s{font-size:12.5px;color:var(--ink-2);margin-top:2px}
+
+.bar{display:flex;height:30px;border-radius:6px;overflow:hidden;background:var(--surface-2);gap:2px}
+.bar i{display:block;min-width:2px}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 18px;margin-top:14px}
+.legend div{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
+.legend .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.legend .n{flex:1;min-width:0;color:var(--ink-2)}
+.legend .a{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.legend .p{font-family:var(--mono);color:var(--ink-3);width:48px;text-align:right}
+
+.ledger{width:100%}
+.lg-h,.lg-r{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,2fr) 120px;gap:4px 14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.lg-h{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:600;padding-top:0}
+.lg-g{font-size:12px;font-weight:600;color:var(--accent);padding:14px 0 4px;letter-spacing:.02em}
+.lg-r .nm{font-weight:500}
+.lg-r .nm small{display:block;font-weight:400;color:var(--ink-3);font-size:11.5px;margin-top:1px}
+.lg-r .fx{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere}
+.lg-r .fx em{font-style:normal;color:var(--warn)}
+.lg-r .am{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.lg-r.tot{background:var(--surface-2);margin:0 -16px;padding-inline:16px;border-bottom:1px solid var(--line)}
+.lg-r.tot .am{font-weight:700}
+.lg-r.neg .am{color:var(--ink-2)}
+@media (max-width:640px){
+  .lg-h{display:none}
+  .lg-r{grid-template-columns:minmax(0,1fr) auto}
+  .lg-r .fx{grid-column:1 / -1;order:3}
+}
+
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+details>summary{cursor:pointer;padding:14px 16px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";font-family:var(--mono);color:var(--ink-3);font-size:18px}
+details[open]>summary::after{content:"−"}
+details>.body{padding:0 16px 16px;min-width:0}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 16px}
+.pgrp{grid-column:1 / -1;font-size:12px;font-weight:600;color:var(--accent);margin-top:10px;letter-spacing:.02em}
+.pf{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;min-width:0}
+.pf label{font-size:12px;color:var(--ink-2)}
+.pf .w{display:flex;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:7px;min-width:0}
+.pf .w:focus-within{border-color:var(--accent)}
+.pf .w.mod{border-color:var(--warn);background:var(--warn-soft)}
+.pf input{border:0;background:transparent;padding:7px 9px;width:100%;min-width:0;font-family:var(--mono);outline:none}
+.pf .u{padding-right:9px;font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.btn{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:500;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);font-weight:600}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
+td input{width:100%;min-width:90px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
+td input.n{font-family:var(--mono);text-align:right}
+tr.hl td{background:var(--accent-soft)}
+.notes{font-size:12.5px;color:var(--ink-2);display:flex;flex-direction:column;gap:6px}
+.notes p{margin:0;max-width:90ch}
+.notes b{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Зарплатный калькулятор РК</h1>
+      <div class="sub">Gross ↔ NET и полная стоимость сотрудника для работодателя · Налоговый кодекс РК (2026), Социальный кодекс, Закон об ОСМС</div>
+    </div>
+    <div class="ctrl">
+      <label class="lbl" for="year">Год ставок</label>
+      <select id="year" class="btn"></select>
+      <span id="presetChip" class="chip"></span>
+      <button class="btn" id="openParams" type="button">Параметры и лимиты</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <aside class="rail">
+      <section class="card">
+        <h2>Сотрудник</h2>
+        <div class="field"><label for="grade">Грейд</label><select id="grade"></select></div>
+        <div class="field"><label for="pos">Должность</label><select id="pos"></select><div class="hint" id="rangeHint"></div></div>
+        <div class="seg" role="group" aria-label="Режим расчёта">
+          <button type="button" data-mode="gross" aria-pressed="true">Gross → Net</button>
+          <button type="button" data-mode="net" aria-pressed="false">Net → Gross</button>
+          <button type="button" data-mode="budget" aria-pressed="false">Бюджет → Gross</button>
+        </div>
+        <div class="field"><label for="amount" id="amountLbl">Gross</label><input id="amount" class="amount" type="text" inputmode="numeric" autocomplete="off"><div class="hint" id="amountHint"></div></div>
+        <label class="chk"><input type="checkbox" id="useDed" checked><span>Применить базовый вычет 30 МРП (по заявлению работника, только у одного работодателя)</span></label>
+        <label class="chk"><input type="checkbox" id="noOpv"><span>ОПВ не удерживается (например, пенсионер по возрасту)</span></label>
+        <label class="chk"><input type="checkbox" id="opvrOn" checked><span>Работодатель платит ОПВР (работник 1975 г.р. и моложе)</span></label>
+      </section>
+      <div class="chip warn" id="warnChip" hidden></div>
+    </aside>
+
+    <main style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <section class="kpis" aria-live="polite">
+        <div class="kpi" id="kGross"><div class="k"><span>Gross (начислено)</span><b></b></div><div class="v"></div><div class="s"></div></div>
+        <div class="kpi" id="kNet"><div class="k"><span>NET (на руки)</span><b></b></div><div class="v"></div><div class="s"></div></div>
+        <div class="kpi" id="kCost"><div class="k"><span>Стоимость для компании</span><b></b></div><div class="v"></div><div class="s"></div></div>
+      </section>
+
+      <section class="card">
+        <h2>Куда уходит бюджет на сотрудника, в месяц</h2>
+        <div class="bar" id="bar" role="img" aria-label="Структура бюджета на сотрудника"></div>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section class="card">
+        <h2>Расчёт по шагам</h2>
+        <div class="ledger" id="ledger"></div>
+      </section>
+
+      <details id="monthsBox">
+        <summary>Помесячно за год: ИПН нарастающим итогом</summary>
+        <div class="body">
+          <p class="hint" style="margin:0 0 10px">ИПН считается нарастающим итогом с 1 января (ст. 441 НК РК). Ставка 15% включается, когда облагаемый доход с начала года превышает порог. Основные цифры выше даны по первому месяцу.</p>
+          <div class="tw"><table id="monthsTbl"></table></div>
+        </div>
+      </details>
+
+      <details id="paramsBox">
+        <summary>Параметры и лимиты (можно менять и моделировать)</summary>
+        <div class="body">
+          <div class="row" style="margin-bottom:6px">
+            <button class="btn" id="resetParams" type="button">Сбросить к значениям года</button>
+            <span class="hint">Изменённые поля подсвечены. Расчёт обновляется сразу.</span>
+          </div>
+          <div class="pgrid" id="pgrid"></div>
+          <label class="chk" style="margin-top:12px"><input type="checkbox" id="soCredit"><span>Уменьшать социальный налог на сумму СО (до 2026 года так было; по НК РК с 2026 г. вычета нет)</span></label>
+        </div>
+      </details>
+
+      <details id="dirBox">
+        <summary>Справочник должностей и грейдов</summary>
+        <div class="body">
+          <p class="hint" style="margin:0 0 10px">Строки в таблице сейчас примерные. Замените их своей сеткой: данные хранятся в этом браузере. Вилка нужна, чтобы калькулятор предупреждал о выходе Gross за границы грейда.</p>
+          <div class="tw"><table id="dirTbl"></table></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn pri" id="dirAdd" type="button">Добавить строку</button>
+            <button class="btn" id="dirReset" type="button">Вернуть пример</button>
+          </div>
+        </div>
+      </details>
+
+      <section class="card notes">
+        <h2>Что учтено и что нет</h2>
+        <p><b>Основания.</b> ИПН: ст. 363, 401–403, 438–441 НК РК (шкала 10%/15% до и свыше 8 500 МРП в год, вычеты ОПВ, ВОСМС и 30 МРП). Социальный налог: ст. 556–558 НК РК (6%, база уменьшена на ОПВ и ВОСМС, минимум 14 МРП). СО: Социальный кодекс, ст. 245 (5%, база 1–7 МЗП). ОПВ, ОПВР, ВОСМС, ООСМС: Социальный кодекс и Закон об ОСМС (лимиты в МЗП).</p>
+        <p><b>Не моделируется.</b> Нерезиденты, социальные вычеты (ст. 404), иностранцы, отпускные и компенсация неиспользованного отпуска, премии нарастающим итогом, изменение зарплаты в течение года, особенности месяца приёма и увольнения (там минимальная база СН не применяется).</p>
+        <p><b>2027 год.</b> Значения МРП 4 693 ₸ и МЗП 110 000 ₸ взяты из сообщений о бюджете на 2027–2029 годы, принятом Курултаем в ноябре 2026 года; в публикациях цифры расходятся (в проекте МЗП оставалась 85 000 ₸). После подписания закона сверьте поля в параметрах. ОПВР в 2027 году 4,5%, в 2028 году 5%.</p>
+        <p>Инструмент для оценки. Перед выплатами и отчётностью сверяйтесь с действующей редакцией кодексов и 1С.</p>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+//CORE-START
+const PRESETS = {
+  2026: { mrp:4325, mzp:85000, stdDedMrp:30, ipnThrMrp:8500, ipnR1:10, ipnR2:15,
+          opvR:10, opvMax:50, vosmsR:2, vosmsMax:20,
+          opvrR:3.5, opvrMin:1, opvrMax:50, soR:5, soMin:1, soMax:7,
+          oosmsR:3, oosmsMin:1, oosmsMax:40, snR:6, snMinMrp:14,
+          osnsR:0, otherFix:0, soCredit:false },
+  2027: { mrp:4693, mzp:110000, stdDedMrp:30, ipnThrMrp:8500, ipnR1:10, ipnR2:15,
+          opvR:10, opvMax:50, vosmsR:2, vosmsMax:20,
+          opvrR:4.5, opvrMin:1, opvrMax:50, soR:5, soMin:1, soMax:7,
+          oosmsR:3, oosmsMin:1, oosmsMax:40, snR:6, snMinMrp:14,
+          osnsR:0, otherFix:0, soCredit:false }
+};
+const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+const R = Math.round;
+
+function ipnCum(x, P){
+  const T = P.ipnThrMrp * P.mrp;
+  return x <= T ? x * P.ipnR1 / 100 : T * P.ipnR1 / 100 + (x - T) * P.ipnR2 / 100;
+}
+
+function calcStatic(gross, P, o){
+  const z = { gross:0, opvBase:0, opv:0, vosBase:0, vosms:0, stdDed:0, taxable:0,
+              opvrBase:0, opvr:0, soBase:0, so:0, oosBase:0, oosms:0, snBase:0, snRaw:0, sn:0, osns:0, other:P.otherFix };
+  if (!(gross > 0)) return z;
+  const MZP = P.mzp, MRP = P.mrp;
+  const opvBase = Math.min(gross, P.opvMax * MZP);
+  const opv = o.noOpv ? 0 : R(opvBase * P.opvR / 100);
+  const vosBase = Math.min(gross, P.vosmsMax * MZP);
+  const vosms = R(vosBase * P.vosmsR / 100);
+  const stdDed = o.useDed ? R(P.stdDedMrp * MRP) : 0;
+  const taxable = Math.max(0, gross - opv - vosms - stdDed);
+  const opvrBase = clamp(gross, P.opvrMin * MZP, P.opvrMax * MZP);
+  const opvr = o.opvrOn ? R(opvrBase * P.opvrR / 100) : 0;
+  const soBase = clamp(gross - opv, P.soMin * MZP, P.soMax * MZP);
+  const so = R(soBase * P.soR / 100);
+  const oosBase = clamp(gross, P.oosmsMin * MZP, P.oosmsMax * MZP);
+  const oosms = R(oosBase * P.oosmsR / 100);
+  const snRaw = gross - opv - vosms;
+  const snBase = snRaw > 0 ? Math.max(snRaw, P.snMinMrp * MRP) : 0;
+  let sn = R(snBase * P.snR / 100);
+  if (P.soCredit) sn = Math.max(0, sn - so);
+  const osns = R(gross * P.osnsR / 100);
+  return { gross, opvBase, opv, vosBase, vosms, stdDed, taxable, opvrBase, opvr, soBase, so,
+           oosBase, oosms, snRaw, snBase, sn, osns, other: P.otherFix };
+}
+
+function compute(gross, P, o){
+  const s = calcStatic(gross, P, o);
+  const months = [];
+  let prev = 0;
+  for (let m = 1; m <= 12; m++){
+    const cum = s.taxable * m;
+    const cumTax = R(ipnCum(cum, P));
+    const ipn = cumTax - prev;
+    prev = cumTax;
+    months.push({ m, cum, ipn, net: s.gross - s.opv - s.vosms - ipn });
+  }
+  const ipn = months[0].ipn;
+  const net = s.gross - s.opv - s.vosms - ipn;
+  const employer = s.opvr + s.so + s.oosms + s.sn + s.osns + s.other;
+  const cost = s.gross + employer;
+  const annual = {
+    gross: s.gross * 12,
+    net: months.reduce((a, x) => a + x.net, 0),
+    ipn: months.reduce((a, x) => a + x.ipn, 0),
+    cost: cost * 12
+  };
+  return { ...s, ipn, net, employer, cost, months, annual };
+}
+
+// smallest integer gross whose metric >= target (metric is non-decreasing in gross)
+function solveGross(metric, target){
+  let lo = 0, hi = 5e9;
+  while (lo < hi){
+    const mid = Math.floor((lo + hi) / 2);
+    if (metric(mid) >= target) hi = mid; else lo = mid + 1;
+  }
+  return lo;
+}
+function grossFromNet(net, P, o){ return solveGross(g => compute(g, P, o).net, net); }
+function grossFromBudget(b, P, o){ return solveGross(g => compute(g, P, o).cost, b); }
+//CORE-END
+
+const $ = id => document.getElementById(id);
+const fmt = n => R(n).toLocaleString('ru-RU');
+const pct = x => String(+x).replace('.', ',') + '%';
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+
+const PARAM_DEFS = [
+  ['Базовые показатели'],
+  ['mrp','МРП','₸'], ['mzp','МЗП','₸'],
+  ['ИПН (работник)'],
+  ['stdDedMrp','Базовый вычет','МРП/мес'], ['ipnThrMrp','Порог ставки 15%','МРП/год'],
+  ['ipnR1','Ставка до порога','%'], ['ipnR2','Ставка свыше порога','%'],
+  ['Удержания с работника'],
+  ['opvR','ОПВ, ставка','%'], ['opvMax','ОПВ, макс. база','МЗП'],
+  ['vosmsR','ВОСМС, ставка','%'], ['vosmsMax','ВОСМС, макс. база','МЗП'],
+  ['Расходы работодателя'],
+  ['opvrR','ОПВР, ставка','%'], ['opvrMin','ОПВР, мин. база','МЗП'], ['opvrMax','ОПВР, макс. база','МЗП'],
+  ['soR','СО, ставка','%'], ['soMin','СО, мин. база','МЗП'], ['soMax','СО, макс. база','МЗП'],
+  ['oosmsR','ООСМС, ставка','%'], ['oosmsMin','ООСМС, мин. база','МЗП'], ['oosmsMax','ООСМС, макс. база','МЗП'],
+  ['snR','Социальный налог, ставка','%'], ['snMinMrp','СН, мин. база','МРП'],
+  ['Дополнительно (по желанию)'],
+  ['osnsR','ОСНС (несчастные случаи), % от Gross','%'], ['otherFix','Прочие расходы на сотрудника','₸/мес']
+];
+
+const SAMPLE_DIR = [
+  {pos:'Ассистент', grade:'G3', min:180000, max:260000},
+  {pos:'Специалист', grade:'G5', min:280000, max:420000},
+  {pos:'Старший специалист', grade:'G6', min:400000, max:600000},
+  {pos:'Ведущий специалист', grade:'G7', min:550000, max:800000},
+  {pos:'Руководитель отдела', grade:'G8', min:750000, max:1100000},
+  {pos:'Директор департамента', grade:'G9', min:1000000, max:1600000}
+];
+
+const saved = store.get('kz-payroll-v1') || {};
+const S = {
+  year: PRESETS[saved.year] ? saved.year : 2026,
+  mode: ['gross','net','budget'].includes(saved.mode) ? saved.mode : 'gross',
+  amount: Number(saved.amount) > 0 ? Number(saved.amount) : 500000,
+  grade: saved.grade || '', pos: saved.pos || '',
+  useDed: saved.useDed !== false, noOpv: !!saved.noOpv, opvrOn: saved.opvrOn !== false,
+  params: Object.assign({}, PRESETS[PRESETS[saved.year] ? saved.year : 2026], saved.params || {}),
+  dir: Array.isArray(saved.dir) && saved.dir.length ? saved.dir : SAMPLE_DIR.map(x => ({...x}))
+};
+function persist(){ store.set('kz-payroll-v1', S); }
+const flags = () => ({ noOpv:S.noOpv, useDed:S.useDed, opvrOn:S.opvrOn });
+
+function isModified(k){ return +S.params[k] !== +PRESETS[S.year][k] || (k === 'soCredit' && S.params.soCredit !== PRESETS[S.year].soCredit); }
+function anyModified(){ return Object.keys(PRESETS[S.year]).some(k => S.params[k] !== PRESETS[S.year][k]); }
+
+/* ---------- rendering of static controls ---------- */
+function renderYear(){
+  $('year').innerHTML = Object.keys(PRESETS).map(y => `<option value="${y}"${+y === S.year ? ' selected' : ''}>${y}${y == 2027 ? ' (прогноз)' : ''}</option>`).join('');
+}
+function renderParams(){
+  $('pgrid').innerHTML = PARAM_DEFS.map(d => d.length === 1
+    ? `<div class="pgrp">${d[0]}</div>`
+    : `<div class="pf"><label for="p_${d[0]}">${d[1]}</label><div class="w" id="w_${d[0]}"><input id="p_${d[0]}" data-k="${d[0]}" type="text" inputmode="decimal" value="${String(S.params[d[0]]).replace('.', ',')}"><span class="u">${d[2]}</span></div></div>`
+  ).join('');
+  $('soCredit').checked = !!S.params.soCredit;
+  refreshModMarks();
+}
+function refreshModMarks(){
+  PARAM_DEFS.forEach(d => { if (d.length > 1) $('w_' + d[0]).classList.toggle('mod', isModified(d[0])); });
+  const mod = anyModified();
+  const c = $('presetChip');
+  c.className = 'chip' + (mod ? ' warn' : (S.year === 2027 ? ' warn' : ''));
+  c.textContent = mod ? 'Свои значения (изменено от ' + S.year + ')' : (S.year === 2027 ? 'Прогноз: уточнить после подписания закона' : 'Ставки РК ' + S.year);
+}
+function gradeList(){ return [...new Set(S.dir.map(r => r.grade).filter(Boolean))]; }
+function renderSelects(){
+  const gs = gradeList();
+  $('grade').innerHTML = `<option value="">Все грейды</option>` + gs.map(g => `<option${g === S.grade ? ' selected' : ''}>${g}</option>`).join('');
+  const rows = S.dir.map((r, i) => ({...r, i})).filter(r => r.pos && (!S.grade || r.grade === S.grade));
+  $('pos').innerHTML = `<option value="">— без должности —</option>` + rows.map(r => `<option value="${r.i}"${String(r.i) === String(S.pos) ? ' selected' : ''}>${r.pos}${r.grade ? ' · ' + r.grade : ''}</option>`).join('');
+}
+function renderDir(){
+  $('dirTbl').innerHTML = `<tr><th>Должность</th><th>Грейд</th><th>Вилка от, ₸</th><th>Вилка до, ₸</th><th></th></tr>` +
+    S.dir.map((r, i) => `<tr><td><input data-i="${i}" data-f="pos" value="${r.pos || ''}" aria-label="Должность"></td>
+      <td><input data-i="${i}" data-f="grade" value="${r.grade || ''}" style="min-width:60px" aria-label="Грейд"></td>
+      <td><input class="n" data-i="${i}" data-f="min" value="${r.min ? fmt(r.min) : ''}" inputmode="numeric" aria-label="Вилка от"></td>
+      <td><input class="n" data-i="${i}" data-f="max" value="${r.max ? fmt(r.max) : ''}" inputmode="numeric" aria-label="Вилка до"></td>
+      <td><button class="btn" data-del="${i}" type="button" aria-label="Удалить строку">✕</button></td></tr>`).join('');
+}
+
+/* ---------- results ---------- */
+const MODE_LBL = {
+  gross: ['Gross, ₸ в месяц (до налогов)', 'Введите начисленную сумму, получите NET и стоимость для компании'],
+  net: ['Желаемый NET, ₸ в месяц (на руки)', 'Калькулятор подберёт Gross, который даёт эту сумму на руки'],
+  budget: ['Бюджет на сотрудника, ₸ в месяц', 'Подберёт Gross так, чтобы вся стоимость для компании уложилась в бюджет']
+};
+function parseNum(s){ const v = parseFloat(String(s).replace(/[\s  ]/g, '').replace(',', '.')); return isFinite(v) ? v : 0; }
+
+function fxRows(c, P){
+  const o = flags(), g = c.gross;
+  const cap = (base, raw, n, u) => raw > base ? ` <em>(база ограничена ${n} ${u} = ${fmt(base)})</em>` : '';
+  const T = P.ipnThrMrp * P.mrp;
+  let ipnFx;
+  if (c.taxable <= T) ipnFx = `${pct(P.ipnR1)} × ${fmt(c.taxable)}`;
+  else ipnFx = `${pct(P.ipnR1)} × ${fmt(T)} + ${pct(P.ipnR2)} × ${fmt(c.taxable - T)}`;
+  const snNote = c.snRaw > 0 && c.snBase > c.snRaw ? ` <em>(применён минимум ${P.snMinMrp} МРП)</em>` : '';
+  const soNote = c.soBase !== c.gross - c.opv ? ` <em>(база ограничена пределами ${P.soMin}–${P.soMax} МЗП)</em>` : '';
+  const opvrNote = o.opvrOn && c.opvrBase !== g ? ` <em>(база ограничена пределами ${P.opvrMin}–${P.opvrMax} МЗП)</em>` : '';
+  const oosNote = c.oosBase !== g ? ` <em>(база ограничена пределами ${P.oosmsMin}–${P.oosmsMax} МЗП)</em>` : '';
+  return [
+    {g:'А. Удержания с работника'},
+    {n:'Gross (начислено)', fx:'Исходная сумма', a:g},
+    {n:'ОПВ', s:'Обязательные пенсионные взносы', fx: o.noOpv ? 'Не удерживается (отмечено в параметрах сотрудника)' : `${pct(P.opvR)} × ${fmt(c.opvBase)}${cap(P.opvMax * P.mzp, g, P.opvMax, 'МЗП')}`, a:-c.opv, neg:1},
+    {n:'ВОСМС', s:'Взносы на медстрахование работника', fx:`${pct(P.vosmsR)} × ${fmt(c.vosBase)}${cap(P.vosmsMax * P.mzp, g, P.vosmsMax, 'МЗП')}`, a:-c.vosms, neg:1},
+    {n:'Базовый вычет (справочно)', s:'Не удерживается, уменьшает базу ИПН', fx: o.useDed ? `${P.stdDedMrp} МРП × ${fmt(P.mrp)}` : 'Не применяется', a:c.stdDed, ref:1},
+    {n:'Облагаемый доход для ИПН', s:'Ст. 439 НК', fx:`${fmt(g)} − ${fmt(c.opv)} − ${fmt(c.vosms)} − ${fmt(c.stdDed)}`, a:c.taxable, ref:1},
+    {n:'ИПН', s:'Ст. 363, 441 НК', fx: c.taxable > 0 ? ipnFx : 'Облагаемый доход равен 0', a:-c.ipn, neg:1},
+    {n:'NET (на руки)', fx:`${fmt(g)} − ${fmt(c.opv)} − ${fmt(c.vosms)} − ${fmt(c.ipn)}`, a:c.net, tot:1},
+    {g:'Б. Расходы работодателя сверх Gross'},
+    {n:'ОПВР', s:'Пенсионные взносы работодателя', fx: o.opvrOn ? `${pct(P.opvrR)} × ${fmt(c.opvrBase)}${opvrNote}` : 'Не платится (отмечено в параметрах сотрудника)', a:c.opvr},
+    {n:'СО', s:'Социальные отчисления, Соц. кодекс ст. 245', fx:`${pct(P.soR)} × ${fmt(c.soBase)}${soNote}`, a:c.so},
+    {n:'ООСМС', s:'Медстрахование за счёт работодателя', fx:`${pct(P.oosmsR)} × ${fmt(c.oosBase)}${oosNote}`, a:c.oosms},
+    {n:'Социальный налог', s:'Ст. 556–558 НК', fx:`${pct(P.snR)} × ${fmt(c.snBase)} (Gross − ОПВ − ВОСМС)${snNote}${P.soCredit ? ' − СО' : ''}`, a:c.sn},
+    ...(P.osnsR > 0 ? [{n:'ОСНС', s:'Страхование от несчастных случаев', fx:`${pct(P.osnsR)} × ${fmt(g)}`, a:c.osns}] : []),
+    ...(P.otherFix > 0 ? [{n:'Прочие расходы', fx:'Фиксированная сумма из параметров', a:c.other}] : []),
+    {n:'Итого сверх Gross', fx:'ОПВР + СО + ООСМС + СН' + (P.osnsR > 0 ? ' + ОСНС' : '') + (P.otherFix > 0 ? ' + прочие' : ''), a:c.employer, tot:1},
+    {g:'В. Полная стоимость'},
+    {n:'Стоимость сотрудника для компании', fx:`${fmt(g)} + ${fmt(c.employer)}`, a:c.cost, tot:1},
+    {n:'Нагрузка работодателя сверх Gross', fx:`${fmt(c.employer)} ÷ ${fmt(g)}`, a:null, extra: g ? (c.employer / g * 100).toFixed(1).replace('.', ',') + '%' : '—'},
+    {n:'Налоги и взносы всего от стоимости', fx:`(${fmt(c.cost - c.net)}) ÷ ${fmt(c.cost)}`, a:null, extra: c.cost ? ((c.cost - c.net) / c.cost * 100).toFixed(1).replace('.', ',') + '%' : '—'}
+  ];
+}
+
+function render(){
+  const P = S.params, o = flags();
+  let gross;
+  if (S.mode === 'gross') gross = S.amount;
+  else if (S.mode === 'net') gross = grossFromNet(S.amount, P, o);
+  else gross = grossFromBudget(S.amount, P, o);
+  const c = compute(gross, P, o);
+
+  // KPIs
+  const setK = (id, label, val, sub, isIn) => {
+    const el = $(id); el.classList.toggle('in', isIn);
+    el.querySelector('b').textContent = isIn ? 'вводите' : '';
+    el.querySelector('.v').innerHTML = `${fmt(val)} <small>₸</small>`;
+    el.querySelector('.s').textContent = sub;
+  };
+  setK('kGross', '', c.gross, `в год: ${fmt(c.annual.gross)} ₸`, S.mode === 'gross');
+  setK('kNet', '', c.net, `в год: ${fmt(c.annual.net)} ₸`, S.mode === 'net');
+  setK('kCost', '', c.cost, `в год: ${fmt(c.annual.cost)} ₸ · +${c.gross ? (c.employer / c.gross * 100).toFixed(1).replace('.', ',') : 0}% к Gross`, S.mode === 'budget');
+
+  // reached-amount hint for reverse modes
+  const hint = $('amountHint');
+  if (S.mode === 'net') hint.textContent = `Найден Gross ${fmt(c.gross)} ₸; NET при нём ${fmt(c.net)} ₸`;
+  else if (S.mode === 'budget') hint.textContent = `Найден Gross ${fmt(c.gross)} ₸; стоимость при нём ${fmt(c.cost)} ₸`;
+  else hint.textContent = '';
+
+  // bar
+  const segs = [
+    ['NET работнику', c.net, 'var(--c-net)'],
+    ['ИПН', c.ipn, 'var(--c-e1)'],
+    ['ОПВ', c.opv, 'var(--c-e2)'],
+    ['ВОСМС', c.vosms, 'var(--c-e3)'],
+    ['Социальный налог', c.sn, 'var(--c-r1)'],
+    ['ОПВР', c.opvr, 'var(--c-r2)'],
+    ['СО', c.so, 'var(--c-r3)'],
+    ['ООСМС', c.oosms, 'var(--c-r4)'],
+    ['ОСНС и прочее', c.osns + c.other, 'var(--c-r4)']
+  ].filter(s => s[1] > 0);
+  $('bar').innerHTML = segs.map(s => `<i title="${s[0]}: ${fmt(s[1])} ₸" style="flex:${s[1]} 1 0;background:${s[2]}"></i>`).join('');
+  $('legend').innerHTML = segs.map(s => `<div><span class="sw" style="background:${s[2]}"></span><span class="n">${s[0]}</span><span class="a">${fmt(s[1])}</span><span class="p">${c.cost ? (s[1] / c.cost * 100).toFixed(1).replace('.', ',') : 0}%</span></div>`).join('');
+
+  // ledger
+  let h = `<div class="lg-h"><span>Показатель</span><span>Формула с подстановкой</span><span style="text-align:right">Сумма, ₸</span></div>`;
+  fxRows(c, P).forEach(r => {
+    if (r.g){ h += `<div class="lg-g">${r.g}</div>`; return; }
+    const amt = r.extra ? r.extra : (r.a < 0 ? '− ' + fmt(-r.a) : fmt(r.a));
+    h += `<div class="lg-r${r.tot ? ' tot' : ''}${r.neg ? ' neg' : ''}"><div class="nm">${r.n}${r.s ? `<small>${r.s}</small>` : ''}</div><div class="fx">${r.fx}</div><div class="am">${amt}${r.ref ? ' <span style="color:var(--ink-3);font-weight:400">справ.</span>' : ''}</div></div>`;
+  });
+  $('ledger').innerHTML = h;
+
+  // months
+  const T = P.ipnThrMrp * P.mrp;
+  $('monthsTbl').innerHTML = `<tr><th>Месяц</th><th>Облагаемый доход нарастающим, ₸</th><th>ИПН за месяц, ₸</th><th>NET за месяц, ₸</th></tr>` +
+    c.months.map(m => `<tr class="${m.cum > T ? 'hl' : ''}"><td>${m.m}</td><td class="n">${fmt(m.cum)}</td><td class="n">${fmt(m.ipn)}</td><td class="n">${fmt(m.net)}</td></tr>`).join('') +
+    `<tr><td><b>Год</b></td><td></td><td class="n"><b>${fmt(c.annual.ipn)}</b></td><td class="n"><b>${fmt(c.annual.net)}</b></td></tr>`;
+
+  // grade range check + warnings
+  const row = S.pos !== '' ? S.dir[+S.pos] : null;
+  const rh = $('rangeHint');
+  const warn = [];
+  if (row && (row.min || row.max)) {
+    rh.textContent = `Вилка грейда ${row.grade || ''}: ${row.min ? fmt(row.min) : '…'} – ${row.max ? fmt(row.max) : '…'} ₸ (Gross)`;
+    if (row.min && c.gross < row.min) warn.push(`Gross ниже вилки грейда ${row.grade || ''}`);
+    if (row.max && c.gross > row.max) warn.push(`Gross выше вилки грейда ${row.grade || ''}`);
+  } else rh.textContent = row ? `Грейд ${row.grade || '—'}, вилка не задана` : '';
+  if (c.gross > 0 && c.gross < P.mzp) warn.push(`Gross ниже МЗП (${fmt(P.mzp)} ₸): по ТК РК оплата труда не может быть ниже МЗП`);
+  if (c.months.some(m => m.cum > T)) warn.push('В течение года ИПН переходит на ставку 15%, см. помесячную таблицу');
+  const wc = $('warnChip');
+  wc.hidden = !warn.length; wc.textContent = warn.join(' · ');
+  persist();
+}
+
+/* ---------- events ---------- */
+function setMode(m){
+  S.mode = m;
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  $('amountLbl').textContent = MODE_LBL[m][0];
+  $('amount').setAttribute('aria-describedby', 'amountHint');
+  $('amount').title = MODE_LBL[m][1];
+}
+function bind(){
+  $('year').addEventListener('change', e => {
+    S.year = +e.target.value; S.params = Object.assign({}, PRESETS[S.year]);
+    renderParams(); render();
+  });
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); render(); }));
+  const am = $('amount');
+  am.addEventListener('input', () => { S.amount = parseNum(am.value); render(); });
+  am.addEventListener('blur', () => { am.value = S.amount ? fmt(S.amount) : ''; });
+  ['useDed','noOpv','opvrOn'].forEach(id => $(id).addEventListener('change', e => { S[id] = e.target.checked; render(); }));
+  $('grade').addEventListener('change', e => { S.grade = e.target.value; S.pos = ''; renderSelects(); render(); });
+  $('pos').addEventListener('change', e => {
+    S.pos = e.target.value;
+    if (S.pos !== '') { const r = S.dir[+S.pos]; if (r && r.grade) S.grade = r.grade; renderSelects(); }
+    render();
+  });
+  $('pgrid').addEventListener('input', e => {
+    const k = e.target.dataset.k; if (!k) return;
+    S.params[k] = parseNum(e.target.value); refreshModMarks(); render();
+  });
+  $('soCredit').addEventListener('change', e => { S.params.soCredit = e.target.checked; refreshModMarks(); render(); });
+  $('resetParams').addEventListener('click', () => { S.params = Object.assign({}, PRESETS[S.year]); renderParams(); render(); });
+  $('openParams').addEventListener('click', () => { $('paramsBox').open = true; $('paramsBox').scrollIntoView({behavior:'smooth', block:'start'}); });
+  $('dirTbl').addEventListener('input', e => {
+    const t = e.target, i = t.dataset.i, f = t.dataset.f; if (i === undefined) return;
+    S.dir[+i][f] = (f === 'min' || f === 'max') ? parseNum(t.value) : t.value;
+  });
+  $('dirTbl').addEventListener('change', e => {
+    const t = e.target; if (t.dataset.f === 'min' || t.dataset.f === 'max') t.value = S.dir[+t.dataset.i][t.dataset.f] ? fmt(S.dir[+t.dataset.i][t.dataset.f]) : '';
+    renderSelects(); render();
+  });
+  $('dirTbl').addEventListener('click', e => {
+    const d = e.target.closest('[data-del]'); if (!d) return;
+    S.dir.splice(+d.dataset.del, 1); S.pos = ''; renderDir(); renderSelects(); render();
+  });
+  $('dirAdd').addEventListener('click', () => { S.dir.push({pos:'', grade:'', min:0, max:0}); renderDir(); });
+  $('dirReset').addEventListener('click', () => { S.dir = SAMPLE_DIR.map(x => ({...x})); S.pos = ''; S.grade = ''; renderDir(); renderSelects(); render(); });
+}
+
+renderYear(); renderParams(); renderSelects(); renderDir(); bind();
+setMode(S.mode);
+$('useDed').checked = S.useDed; $('noOpv').checked = S.noOpv; $('opvrOn').checked = S.opvrOn;
+$('amount').value = fmt(S.amount);
+render();
+</script>

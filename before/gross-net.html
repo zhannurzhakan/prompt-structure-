@@ -1,0 +1,266 @@
+<title>Калькулятор Gross–Net</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: одна колонка-инструмент. Сверху ввод, ниже итог, полоса распределения и две таблицы. */
+:root {
+  --bg: #f3f4f1;
+  --surface: #ffffff;
+  --fg: #1c2422;
+  --muted: #5d6b67;
+  --line: #d9ddd8;
+  --accent: #0f6b4f;
+  --accent-fg: #ffffff;
+  --c-net: #0f6b4f;
+  --c-opv: #3b6ea8;
+  --c-vosms: #7a5fb0;
+  --c-ipn: #b4572b;
+  --warn-bg: #f6efd9;
+  --warn-fg: #5b4a12;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121816;
+    --surface: #1a2220;
+    --fg: #e6ebe8;
+    --muted: #94a39e;
+    --line: #2d3935;
+    --accent: #4fc79d;
+    --accent-fg: #0c1512;
+    --c-net: #4fc79d;
+    --c-opv: #6fa3de;
+    --c-vosms: #a78fd6;
+    --c-ipn: #e0875a;
+    --warn-bg: #2b2712;
+    --warn-fg: #e3d79a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121816;
+  --surface: #1a2220;
+  --fg: #e6ebe8;
+  --muted: #94a39e;
+  --line: #2d3935;
+  --accent: #4fc79d;
+  --accent-fg: #0c1512;
+  --c-net: #4fc79d;
+  --c-opv: #6fa3de;
+  --c-vosms: #a78fd6;
+  --c-ipn: #e0875a;
+  --warn-bg: #2b2712;
+  --warn-fg: #e3d79a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 760px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font-size: 24px; font-weight: 600; margin: 0; text-wrap: balance; }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+.seg button { font: inherit; font-weight: 500; padding: 10px 12px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.seg button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label.field { display: block; font-weight: 500; margin-bottom: 6px; }
+.amount { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding-right: 14px; }
+.amount input { flex: 1; min-width: 0; font: 500 26px var(--font-mono); color: var(--fg); background: transparent; border: 0; padding: 12px 14px; }
+.amount span { color: var(--muted); font-size: 20px; }
+.opts { margin-top: 14px; display: grid; gap: 8px; }
+.opts label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.opts input { margin-top: 4px; accent-color: var(--accent); }
+.hint { color: var(--muted); font-size: 13px; }
+details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; color: var(--muted); font-weight: 500; }
+.params { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
+.params input { width: 100%; font: 400 15px var(--font-mono); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.result .big { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.result .big .label { color: var(--muted); }
+.result .big .value { font: 600 34px var(--font-mono); color: var(--accent); overflow-wrap: anywhere; }
+.bar { display: flex; height: 18px; border-radius: 5px; overflow: hidden; margin: 14px 0 10px; background: var(--line); }
+.bar i { display: block; height: 100%; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+th { font-weight: 400; }
+td.r, th.r { text-align: right; white-space: nowrap; padding-left: 12px; }
+td small { display: block; color: var(--muted); font-size: 12px; }
+tr.total th, tr.total td { font-weight: 600; border-bottom: 0; padding-top: 12px; }
+.note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; padding: 12px 14px; font-size: 13px; }
+@media (max-width: 480px) { .result .big .value { font-size: 28px; } .amount input { font-size: 22px; } }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width .25s ease; } }
+</style>
+
+<main>
+  <header>
+    <h1>Калькулятор Gross–Net</h1>
+    <p class="sub">Зарплата в Казахстане: из брутто в на руки и обратно. Ставки 2026 года, новый Налоговый кодекс.</p>
+  </header>
+
+  <section class="panel" aria-label="Ввод">
+    <div class="seg" role="group" aria-label="Направление расчёта">
+      <button type="button" id="m-g2n" aria-pressed="true">Gross → Net</button>
+      <button type="button" id="m-n2g" aria-pressed="false">Net → Gross</button>
+    </div>
+    <label class="field" for="amount" id="amount-label">Зарплата до налогов (Gross), в месяц</label>
+    <div class="amount"><input id="amount" type="text" inputmode="numeric" autocomplete="off" value="500 000"><span>₸</span></div>
+    <div class="opts">
+      <label><input type="checkbox" id="ded" checked><span>Вычет 30 МРП по ИПН<span class="hint" style="display:block">Только резидентам и только у одного работодателя, по основному месту работы.</span></span></label>
+    </div>
+    <details>
+      <summary>Параметры года</summary>
+      <div class="params">
+        <label>МРП, ₸<input id="mrp" type="text" inputmode="numeric" value="4 325"></label>
+        <label>МЗП, ₸<input id="mzp" type="text" inputmode="numeric" value="85 000"></label>
+      </div>
+      <p class="hint">Для другого года поменяйте МРП и МЗП, остальные ставки пересчитаются от них.</p>
+    </details>
+  </section>
+
+  <section class="panel result" aria-live="polite">
+    <div class="big">
+      <span class="label" id="res-label">На руки (Net)</span>
+      <span class="value" id="res-value">0 ₸</span>
+    </div>
+    <div class="bar" id="bar" role="img" aria-label="Распределение брутто"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Удержания с работника</h2>
+    <div class="tbl"><table id="t-emp"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Работодатель платит сверху</h2>
+    <div class="tbl"><table id="t-er"></table></div>
+  </section>
+
+  <p class="note">Расчёт ориентировочный. Порог ИПН 15% (8 500 МРП в год) применяется к годовому доходу, посчитанному как 12 одинаковых месяцев. Предельные базы и льготы отдельных категорий (пенсионеры, инвалиды, нерезиденты) не учитываются. Перед выплатой сверьтесь с Налоговым и Социальным кодексами.</p>
+</main>
+
+<script>
+// CORE-START
+function makeParams(mrp, mzp) {
+  return { mrp: mrp, mzp: mzp };
+}
+function calcFromGross(gross, p, useDed) {
+  var MZP = p.mzp, MRP = p.mrp;
+  var r = Math.round;
+  var opv = r(0.10 * Math.min(gross, 50 * MZP));
+  var vosms = r(0.02 * Math.min(gross, 20 * MZP));
+  var ded = useDed ? 30 * MRP : 0;
+  var base = Math.max(0, gross - opv - vosms - ded);
+  var thr = 8500 * MRP / 12;
+  var ipn = r(0.10 * Math.min(base, thr) + 0.15 * Math.max(0, base - thr));
+  var net = gross - opv - vosms - ipn;
+  var opvr = gross > 0 ? r(0.035 * Math.min(Math.max(gross, MZP), 50 * MZP)) : 0;
+  var osms = r(0.03 * Math.min(gross, 40 * MZP));
+  var soBase = gross > 0 ? Math.min(Math.max(gross - opv, MZP), 7 * MZP) : 0;
+  var so = r(0.05 * soBase);
+  var sn = r(0.06 * Math.max(0, gross - opv - vosms));
+  var cost = gross + opvr + osms + so + sn;
+  return { gross: gross, opv: opv, vosms: vosms, ipn: ipn, net: net, base: base, ded: ded,
+           opvr: opvr, osms: osms, so: so, sn: sn, cost: cost, ipnRate15: base > thr };
+}
+function grossFromNet(net, p, useDed) {
+  var lo = 0, hi = 2e9;
+  while (lo < hi) {
+    var mid = Math.floor((lo + hi) / 2);
+    if (calcFromGross(mid, p, useDed).net >= net) hi = mid; else lo = mid + 1;
+  }
+  return lo;
+}
+// CORE-END
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mode = 'g2n';
+  var fmt = function (n) { return Math.round(n).toLocaleString('ru-RU').replace(/ | /g, ' '); };
+  var parse = function (s) { return parseInt(String(s).replace(/\D/g, ''), 10) || 0; };
+
+  function row(name, hint, val, cls, sign) {
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + name + (hint ? '<small>' + hint + '</small>' : '') +
+      '</th><td class="r num">' + (sign || '') + fmt(val) + ' ₸</td></tr>';
+  }
+  function pct(a, b) { return b > 0 ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '0%'; }
+
+  function render() {
+    var p = makeParams(parse($('mrp').value) || 4325, parse($('mzp').value) || 85000);
+    var useDed = $('ded').checked;
+    var v = parse($('amount').value);
+    var gross = mode === 'g2n' ? v : grossFromNet(v, p, useDed);
+    var c = calcFromGross(gross, p, useDed);
+
+    $('res-label').textContent = mode === 'g2n' ? 'На руки (Net)' : 'Нужно начислить (Gross)';
+    $('res-value').textContent = fmt(mode === 'g2n' ? c.net : c.gross) + ' ₸';
+
+    var parts = [
+      ['На руки', c.net, 'var(--c-net)'],
+      ['ОПВ', c.opv, 'var(--c-opv)'],
+      ['ВОСМС', c.vosms, 'var(--c-vosms)'],
+      ['ИПН', c.ipn, 'var(--c-ipn)']
+    ];
+    $('bar').innerHTML = parts.map(function (x) {
+      return '<i style="width:' + (c.gross > 0 ? x[1] / c.gross * 100 : 0) + '%;background:' + x[2] + '"></i>';
+    }).join('');
+    $('bar').setAttribute('aria-label', 'Распределение брутто: ' + parts.map(function (x) { return x[0] + ' ' + pct(x[1], c.gross); }).join(', '));
+    $('legend').innerHTML = parts.map(function (x) {
+      return '<span><b style="background:' + x[2] + '"></b>' + x[0] + ' ' + pct(x[1], c.gross) + '</span>';
+    }).join('');
+
+    var ipnHint = c.ipnRate15 ? '10% до 8 500 МРП в год, 15% с превышения' : '10% от (брутто − ОПВ − ВОСМС' + (useDed ? ' − 30 МРП' : '') + ')';
+    $('t-emp').innerHTML =
+      row('Начислено (Gross)', '', c.gross) +
+      row('ОПВ', '10% от брутто, база до 50 МЗП', c.opv, '', '−') +
+      row('ВОСМС', '2% от брутто, база до 20 МЗП', c.vosms, '', '−') +
+      row('ИПН', ipnHint, c.ipn, '', '−') +
+      row('На руки (Net)', 'Доля от брутто: ' + pct(c.net, c.gross), c.net, 'total');
+
+    $('t-er').innerHTML =
+      row('ОПВР', '3,5% от брутто, база до 50 МЗП', c.opvr) +
+      row('Соцотчисления (СО)', '5% от (брутто − ОПВ), база от 1 до 7 МЗП', c.so) +
+      row('ООСМС', '3% от брутто, база до 40 МЗП', c.osms) +
+      row('Социальный налог', '6% от (брутто − ОПВ − ВОСМС), без зачёта СО', c.sn) +
+      row('Всего расходов на сотрудника', 'Нагрузка сверх брутто: ' + pct(c.cost - c.gross, c.gross), c.cost, 'total');
+  }
+
+  function bindMoney(el) {
+    el.addEventListener('input', function () {
+      var n = parse(el.value);
+      el.value = n ? fmt(n) : '';
+      render();
+    });
+  }
+  bindMoney($('amount')); bindMoney($('mrp')); bindMoney($('mzp'));
+  $('ded').addEventListener('change', render);
+
+  function setMode(m) {
+    mode = m;
+    $('m-g2n').setAttribute('aria-pressed', String(m === 'g2n'));
+    $('m-n2g').setAttribute('aria-pressed', String(m === 'n2g'));
+    $('amount-label').textContent = m === 'g2n' ? 'Зарплата до налогов (Gross), в месяц' : 'Нужно получать на руки (Net), в месяц';
+    $('amount').value = m === 'g2n' ? '500 000' : '400 000';
+    render();
+  }
+  $('m-g2n').addEventListener('click', function () { setMode('g2n'); });
+  $('m-n2g').addEventListener('click', function () { setMode('n2g'); });
+  render();
+})();
+</script>
